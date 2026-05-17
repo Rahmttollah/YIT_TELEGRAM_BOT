@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Downloader</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 50px auto; padding: 20px; }
+        input[type="text"] { width: 100%; padding: 10px; font-size: 16px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+        select { padding: 10px; font-size: 16px; margin-left: 10px; }
+        video { width: 100%; max-width: 800px; margin-top: 20px; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Social Media Video Downloader</h1>
+    <input type="text" id="urlInput" placeholder="Paste YouTube, TikTok, or Instagram link...">
+    <button onclick="fetchVideo()">Load Video</button>
+
+    <div id="qualityContainer" style="margin-top: 20px; display: none;">
+        <label>Quality:</label>
+        <select id="qualitySelect">
+            <option value="144p">144p</option>
+            <option value="240p">240p</option>
+            <option value="360p">360p</option>
+            <option value="480p">480p</option>
+            <option value="720p" selected>720p</option>
+            <option value="1080p">1080p</option>
+            <option value="1440p">1440p</option>
+            <option value="2160p">2160p</option>
+            <option value="Audio">Audio only</option>
+        </select>
+    </div>
+
+    <div id="status" style="margin-top: 10px;"></div>
+    <video id="videoPlayer" controls></video>
+
+    <script>
+        let currentData = null;
+
+        async function fetchVideo() {
+            const url = document.getElementById('urlInput').value.trim();
+            if (!url) return;
+            document.getElementById('status').innerText = 'Loading...';
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await response.json();
+                if (data.error) {
+                    document.getElementById('status').innerHTML = `<span class="error">${data.error}</span>`;
+                    return;
+                }
+                currentData = data;
+                // Set video source
+                const video = document.getElementById('videoPlayer');
+                video.src = data.url;
+                video.style.display = 'block';
+                document.getElementById('status').innerText = `Title: ${data.title}`;
+                // Show quality selector only for YouTube
+                const qualityContainer = document.getElementById('qualityContainer');
+                if (data.platform === 'youtube') {
+                    qualityContainer.style.display = 'block';
+                } else {
+                    qualityContainer.style.display = 'none';
+                }
+            } catch (err) {
+                document.getElementById('status').innerHTML = `<span class="error">Network error</span>`;
+            }
+        }
+
+        document.getElementById('qualitySelect').addEventListener('change', async function() {
+            if (!currentData || currentData.platform !== 'youtube') return;
+            const quality = this.value;
+            document.getElementById('status').innerText = 'Switching quality...';
+            try {
+                const response = await fetch('/change_quality', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: currentData.original_url, quality })
+                });
+                const data = await response.json();
+                if (data.error) {
+                    alert('Failed to change quality: ' + data.error);
+                    return;
+                }
+                // Update video source
+                const video = document.getElementById('videoPlayer');
+                video.src = data.url;
+                video.play();
+                document.getElementById('status').innerText = `Title: ${currentData.title} (${quality})`;
+            } catch (err) {
+                alert('Network error');
+            }
+        });
+    </script>
+</body>
+</html>
